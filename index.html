@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Onnenpyörä</title>
+
+<style>
+body {
+    text-align:center;
+    font-family:Arial;
+    background:linear-gradient(135deg,#4e73df,#1cc88a);
+    color:white;
+}
+canvas {
+    background:white;
+    border-radius:50%;
+    margin-top:20px;
+}
+button {
+    margin-top:20px;
+    padding:10px 20px;
+    font-size:18px;
+}
+#winner {
+    font-size:40px;
+    margin-top:20px;
+    font-weight:bold;
+}
+</style>
+</head>
+<body>
+
+<h1>Päivän Onnenpyörä</h1>
+<canvas id="wheel" width="400" height="400"></canvas>
+<br>
+<button onclick="spin()">Pyöräytä</button>
+<div id="winner"></div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+/* 🔥 LIITÄ TÄHÄN OMA FIREBASE CONFIG */
+const firebaseConfig = {
+  apiKey: "AIzaSyCmvCK6Z5SqqblW8TBoCj4scsYdd46Cy0U",
+  authDomain: "remaarvonta.firebaseapp.com",
+  projectId: "remaarvonta"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const names = ["Anna","Mikko","Laura","Janne","Sofia","Elias"];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+let startAngle = 0;
+const arc = Math.PI * 2 / names.length;
+
+function drawWheel() {
+    for(let i=0;i<names.length;i++){
+        const angle = startAngle + i * arc;
+        ctx.fillStyle = i % 2 ? "#4e73df" : "#1cc88a";
+        ctx.beginPath();
+        ctx.arc(200,200,200,angle,angle+arc,false);
+        ctx.arc(200,200,0,angle+arc,angle,true);
+        ctx.fill();
+
+        ctx.save();
+        ctx.fillStyle="white";
+        ctx.translate(200,200);
+        ctx.rotate(angle+arc/2);
+        ctx.fillText(names[i],100,10);
+        ctx.restore();
+    }
+}
+
+drawWheel();
+
+function spin(){
+    const spinAngle = Math.random()*2000+2000;
+    const duration = 4000;
+    const start = performance.now();
+
+    function animate(now){
+        const progress = now-start;
+        const rotation = spinAngle*(1-progress/duration);
+        startAngle += rotation/10000;
+        ctx.clearRect(0,0,400,400);
+        drawWheel();
+        if(progress<duration){
+            requestAnimationFrame(animate);
+        } else {
+            selectWinner();
+        }
+    }
+    requestAnimationFrame(animate);
+}
+
+async function selectWinner(){
+    const degrees = startAngle*180/Math.PI;
+    const index = Math.floor((360 - degrees % 360) / (360/names.length));
+    const winner = names[index];
+
+    const today = new Date().toISOString().split("T")[0];
+    const ref = doc(db,"daily","winner");
+
+    const snap = await getDoc(ref);
+
+    if(!snap.exists() || snap.data().date !== today){
+        await setDoc(ref,{name:winner,date:today});
+        document.getElementById("winner").innerText="Voittaja: "+winner;
+    } else {
+        document.getElementById("winner").innerText="Voittaja: "+snap.data().name;
+    }
+}
+
+async function loadWinner(){
+    const ref = doc(db,"daily","winner");
+    const snap = await getDoc(ref);
+    if(snap.exists()){
+        document.getElementById("winner").innerText="Voittaja: "+snap.data().name;
+    }
+}
+
+loadWinner();
+</script>
+
+</body>
+</html>
